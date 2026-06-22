@@ -242,3 +242,85 @@ fn abstract_() {
     let prog = prog1.join(prog2);
     run!(core, prog);
 }
+
+#[test]
+#[cfg(feature = "ssl")]
+fn wss_insecure() {
+    prepare!(core);
+
+    let pkcs12_der = std::fs::read("1234.pkcs12").expect("Failed to read 1234.pkcs12");
+
+    let server_opts = Options {
+        pkcs12_der: Some(pkcs12_der.clone()),
+        pkcs12_passwd: Some("1234".to_string()),
+        exit_on_eof: true,
+        ..dflt()
+    };
+
+    let client_opts = Options {
+        tls_insecure: true,
+        ..dflt()
+    };
+
+    let prog1 = wt!(
+        core,
+        "wss-listen:127.0.0.1:55986",
+        "assert:wss_insecure_test_qwerty",
+        nodelay,
+        opts = server_opts,
+        errignore,
+    );
+    let prog2 = wt!(
+        core,
+        "literal:wss_insecure_test_qwerty",
+        "wss://127.0.0.1:55986/ololo",
+        delay = 800,
+        opts = client_opts,
+        errpanic,
+    );
+
+    core.spawn(prog1);
+    let prog = prog2;
+    run!(core, prog);
+}
+
+#[test]
+#[cfg(feature = "ssl")]
+fn tls_overlay_insecure() {
+    prepare!(core);
+
+    let pkcs12_der = std::fs::read("1234.pkcs12").expect("Failed to read 1234.pkcs12");
+
+    let server_opts = Options {
+        pkcs12_der: Some(pkcs12_der.clone()),
+        pkcs12_passwd: Some("1234".to_string()),
+        exit_on_eof: true,
+        ..dflt()
+    };
+
+    let client_opts = Options {
+        tls_insecure: true,
+        ..dflt()
+    };
+
+    let prog1 = wt!(
+        core,
+        "literal:tls_insecure_test_asdfg",
+        "tls-accept:tcp-l:127.0.0.1:45987",
+        nodelay,
+        opts = server_opts,
+        errignore,
+    );
+
+    let prog2 = wt!(
+        core,
+        "tls-connect:tcp:127.0.0.1:45987",
+        "assert:tls_insecure_test_asdfg",
+        delay = 500,
+        opts = client_opts,
+        errpanic,
+    );
+
+    let prog = prog1.join(prog2);
+    run!(core, prog);
+}
